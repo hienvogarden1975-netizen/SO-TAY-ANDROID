@@ -43,18 +43,48 @@ jobs:
           SETTINGS=$(find source -type f \( -name settings.gradle -o -name settings.gradle.kts \) -print -quit)
 
           if [ -z "$SETTINGS" ]; then
-            echo "ERROR: Cannot find settings.gradle"
-            find source -maxdepth 4 -type f | head -100
+            echo "ERROR: Cannot find Gradle project"
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "Found project: $PROJECT_DIR"
 
+          APP_GRADLE="$PROJECT_DIR/app/build.gradle.kts"
+
+          if [ ! -f "$APP_GRADLE" ]; then
+            echo "ERROR: Cannot find app/build.gradle.kts"
+            exit 1
+          fi
+
+          python3 - "$APP_GRADLE" <<'PY'
+          import pathlib
+          import sys
+
+          p = pathlib.Path(sys.argv[1])
+          s = p.read_text()
+
+          block = '''android {
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          '''
+
+          if "compileOptions" not in s:
+              s = s.replace("android {", block, 1)
+
+          p.write_text(s)
+          print("Java and Kotlin target set to 17")
+          PY
+
           cd "$PROJECT_DIR"
           gradle assembleDebug
 
-          APK=$(find . -type f -path '*/build/outputs/apk/debug/*.apk' -print -quit)
+          APK=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
 
           if [ -z "$APK" ]; then
             echo "ERROR: APK not found"
