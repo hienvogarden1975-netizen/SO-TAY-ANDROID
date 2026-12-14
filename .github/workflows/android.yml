@@ -49,19 +49,34 @@ jobs:
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "Found project: $PROJECT_DIR"
           
-          # Tự động tìm tất cả các file AndroidManifest.xml trong dự án
-          find "$PROJECT_DIR" -name "AndroidManifest.xml" | while read MANIFEST; do
-            echo "Found manifest: $MANIFEST"
-            MAIN_DIR=$(dirname "$MANIFEST")
-            RES_DIR="$MAIN_DIR/res"
-            
-            mkdir -p "$RES_DIR/drawable"
-            cp -f ic_launcher.png "$RES_DIR/drawable/my_custom_icon.png"
-            
-            # Ép dùng icon mới trong Manifest
-            sed -i 's/android:icon="[^"]*"/android:icon="@drawable\/my_custom_icon"/g' "$MANIFEST"
-            sed -i 's/android:roundIcon="[^"]*"/android:roundIcon="@drawable\/my_custom_icon"/g' "$MANIFEST"
-          done
+          python3 - "$PROJECT_DIR" <<'PY'
+          import pathlib
+          import shutil
+          import re
+          import sys
+
+          project_dir = pathlib.Path(sys.argv[1])
+          icon_src = pathlib.Path("ic_launcher.png")
+
+          for manifest in project_dir.rglob("AndroidManifest.xml"):
+              if "build" in manifest.parts:
+                  continue
+              print(f"Updating manifest: {manifest}")
+              res_dir = manifest.parent / "res"
+              drawable_dir = res_dir / "drawable"
+              drawable_dir.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(icon_src, drawable_dir / "my_custom_icon.png")
+
+              text = manifest.read_text(encoding="utf-8")
+              text = re.sub(r'android:icon="[^"]*"', '', text)
+              text = re.sub(r'android:roundIcon="[^"]*"', '', text)
+              text = text.replace(
+                  "<application",
+                  '<application android:icon="@drawable/my_custom_icon" android:roundIcon="@drawable/my_custom_icon"',
+                  1
+              )
+              manifest.write_text(text, encoding="utf-8")
+          PY
 
           APP_GRADLE=$(find "$PROJECT_DIR" -name "build.gradle.kts" -not -path "$PROJECT_DIR/build.gradle.kts" -print -quit)
           if [ -z "$APP_GRADLE" ]; then
