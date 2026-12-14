@@ -48,12 +48,16 @@ jobs:
 
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "Found project: $PROJECT_DIR"
-          rm -rf "$PROJECT_DIR/app/src/main/res/mipmap-anydpi-v26"
-          find "$PROJECT_DIR/app/src/main/res" -name "ic_launcher*.webp" -delete
+          
+          RES_DIR="$PROJECT_DIR/app/src/main/res"
+          mkdir -p "$RES_DIR"
+          rm -rf "$RES_DIR/mipmap-anydpi-v26"
+          find "$RES_DIR" -name "ic_launcher*.webp" -delete || true
+          
           for dir in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            mkdir -p "$PROJECT_DIR/app/src/main/res/mipmap-$dir"
-            cp -f ic_launcher.png "$PROJECT_DIR/app/src/main/res/mipmap-$dir/ic_launcher.png"
-            cp -f ic_launcher_round.png "$PROJECT_DIR/app/src/main/res/mipmap-$dir/ic_launcher_round.png"
+            mkdir -p "$RES_DIR/mipmap-$dir"
+            cp -f ic_launcher.png "$RES_DIR/mipmap-$dir/ic_launcher.png"
+            cp -f ic_launcher_round.png "$RES_DIR/mipmap-$dir/ic_launcher_round.png"
           done
 
           APP_GRADLE="$PROJECT_DIR/app/build.gradle.kts"
