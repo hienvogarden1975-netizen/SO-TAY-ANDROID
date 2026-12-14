@@ -50,15 +50,14 @@ jobs:
           echo "Found project: $PROJECT_DIR"
           
           RES_DIR="$PROJECT_DIR/app/src/main/res"
-          mkdir -p "$RES_DIR"
-          rm -rf "$RES_DIR/mipmap-anydpi-v26"
-          find "$RES_DIR" -name "ic_launcher*.webp" -delete || true
+          mkdir -p "$RES_DIR/drawable"
+          cp -f ic_launcher.png "$RES_DIR/drawable/my_custom_icon.png"
           
-          for dir in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            mkdir -p "$RES_DIR/mipmap-$dir"
-            cp -f ic_launcher.png "$RES_DIR/mipmap-$dir/ic_launcher.png"
-            cp -f ic_launcher_round.png "$RES_DIR/mipmap-$dir/ic_launcher_round.png"
-          done
+          MANIFEST="$PROJECT_DIR/app/src/main/AndroidManifest.xml"
+          if [ -f "$MANIFEST" ]; then
+            sed -i 's/android:icon="[^"]*"/android:icon="@drawable\/my_custom_icon"/g' "$MANIFEST"
+            sed -i 's/android:roundIcon="[^"]*"/android:roundIcon="@drawable\/my_custom_icon"/g' "$MANIFEST"
+          fi
 
           APP_GRADLE="$PROJECT_DIR/app/build.gradle.kts"
           if [ ! -f "$APP_GRADLE" ]; then
