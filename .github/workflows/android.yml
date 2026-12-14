@@ -49,20 +49,23 @@ jobs:
           PROJECT_DIR=$(dirname "$SETTINGS")
           echo "Found project: $PROJECT_DIR"
           
-          RES_DIR="$PROJECT_DIR/app/src/main/res"
-          mkdir -p "$RES_DIR/drawable"
-          cp -f ic_launcher.png "$RES_DIR/drawable/my_custom_icon.png"
-          
-          MANIFEST="$PROJECT_DIR/app/src/main/AndroidManifest.xml"
-          if [ -f "$MANIFEST" ]; then
+          # Tự động tìm tất cả các file AndroidManifest.xml trong dự án
+          find "$PROJECT_DIR" -name "AndroidManifest.xml" | while read MANIFEST; do
+            echo "Found manifest: $MANIFEST"
+            MAIN_DIR=$(dirname "$MANIFEST")
+            RES_DIR="$MAIN_DIR/res"
+            
+            mkdir -p "$RES_DIR/drawable"
+            cp -f ic_launcher.png "$RES_DIR/drawable/my_custom_icon.png"
+            
+            # Ép dùng icon mới trong Manifest
             sed -i 's/android:icon="[^"]*"/android:icon="@drawable\/my_custom_icon"/g' "$MANIFEST"
             sed -i 's/android:roundIcon="[^"]*"/android:roundIcon="@drawable\/my_custom_icon"/g' "$MANIFEST"
-          fi
+          done
 
-          APP_GRADLE="$PROJECT_DIR/app/build.gradle.kts"
-          if [ ! -f "$APP_GRADLE" ]; then
-            echo "ERROR: Cannot find app/build.gradle.kts"
-            exit 1
+          APP_GRADLE=$(find "$PROJECT_DIR" -name "build.gradle.kts" -not -path "$PROJECT_DIR/build.gradle.kts" -print -quit)
+          if [ -z "$APP_GRADLE" ]; then
+            APP_GRADLE="$PROJECT_DIR/app/build.gradle.kts"
           fi
 
           python3 - "$APP_GRADLE" <<'PY'
@@ -70,29 +73,27 @@ jobs:
           import sys
 
           p = pathlib.Path(sys.argv[1])
-          s = p.read_text()
-
-          block = '''android {
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-              kotlinOptions {
-                  jvmTarget = "17"
-              }
-          '''
-
-          if "compileOptions" not in s:
-              s = s.replace("android {", block, 1)
-
-          p.write_text(s)
-          print("Java and Kotlin target set to 17")
+          if p.exists():
+              s = p.read_text()
+              block = '''android {
+                  compileOptions {
+                      sourceCompatibility = JavaVersion.VERSION_17
+                      targetCompatibility = JavaVersion.VERSION_17
+                  }
+                  kotlinOptions {
+                      jvmTarget = "17"
+                  }
+              '''
+              if "compileOptions" not in s:
+                  s = s.replace("android {", block, 1)
+              p.write_text(s)
+              print("Java and Kotlin target set to 17")
           PY
 
           cd "$PROJECT_DIR"
           gradle assembleDebug
 
-          APK=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
+          APK=$(find . -path "*/build/outputs/apk/debug/*.apk" -print -quit)
 
           if [ -z "$APK" ]; then
             echo "ERROR: APK not found"
